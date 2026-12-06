@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ventas y KPIs</title>
+<style>
+  :root {
+    --fondo: #f4f6fa; --tarjeta: #ffffff; --texto: #1c2430; --suave: #667085;
+    --borde: #e3e7ee; --acento: #2f6fed; --acento-fondo: #e8f0ff;
+    --verde: #167a4a; --verde-fondo: #e3f5ec;
+    --ambar: #9a6700; --ambar-fondo: #fff3d6;
+    --rojo: #b42318; --rojo-fondo: #fde8e6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #121722; --tarjeta: #1a2130; --texto: #e8ecf3; --suave: #98a2b3;
+      --borde: #2a3346; --acento: #6b9bff; --acento-fondo: #1f2c4a;
+      --verde: #5fd29a; --verde-fondo: #15332a;
+      --ambar: #f0c14b; --ambar-fondo: #3a3014;
+      --rojo: #f19489; --rojo-fondo: #3b1d1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  h2 { font-size: 13px; margin: 0 0 10px; color: var(--suave);
+       text-transform: uppercase; letter-spacing: .04em; }
+  .caja { background: var(--tarjeta); border: 1px solid var(--borde);
+          border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .kpi { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; }
+  .kpi small { color: var(--suave); display: block; }
+  .kpi strong { font-size: 22px; display: block; margin-top: 2px; }
+  .kpi span { color: var(--suave); font-size: 12px; }
+
+  /* Controles */
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: var(--suave); gap: 3px; }
+  input, select, button { font: inherit; }
+  input, select { padding: 7px 9px; border: 1px solid var(--borde); border-radius: 8px;
+                  background: var(--fondo); color: var(--texto); min-width: 0; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+  button { padding: 8px 14px; border: 1px solid var(--borde); border-radius: 8px;
+           background: var(--tarjeta); color: var(--texto); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--acento); }
+  button:disabled { opacity: .45; cursor: default; }
+  .primario { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .segmentos { display: flex; gap: 6px; flex-wrap: wrap; }
+  .segmentos button[aria-pressed="true"] { background: var(--acento-fondo); border-color: var(--acento); color: var(--acento); }
+  .buscador { display: flex; gap: 8px; }
+  .buscador input { flex: 1; }
+  .separador { height: 12px; }
+
+  /* Barras */
+  .barra { display: grid; grid-template-columns: 130px 1fr 110px; gap: 8px; align-items: center; margin: 5px 0; font-size: 13px; }
+  .barra .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .barra .riel { background: var(--acento-fondo); border-radius: 6px; height: 14px; }
+  .barra .relleno { background: var(--acento); height: 100%; border-radius: 6px; min-width: 2px; }
+  .barra .valor { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Tabla */
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  th { color: var(--suave); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .etiqueta { padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+  .abierta   { background: var(--ambar-fondo); color: var(--ambar); }
+  .cerrada   { background: var(--verde-fondo); color: var(--verde); }
+  .cancelada { background: var(--rojo-fondo);  color: var(--rojo); }
+  .pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; color: var(--suave); font-size: 13px; flex-wrap: wrap; }
+  #mensaje { min-height: 20px; color: var(--rojo); font-size: 13px; margin-top: 8px; }
+  .vacio { text-align: center; color: var(--suave); padding: 22px; }
+
+  @media (max-width: 560px) { .barra { grid-template-columns: 90px 1fr 90px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ventas y KPIs</h1>
+
+  <!-- KPIs -->
+  <section class="kpis" id="kpis" aria-live="polite"></section>
+  <div class="separador"></div>
+
+  <!-- Buscador y filtros -->
+  <section class="caja">
+    <h2>Buscar</h2>
+    <form class="buscador" id="formId">
+      <input id="idVenta" placeholder="Buscar una venta por ID, por ejemplo V0120" aria-label="ID de venta" autocomplete="off">
+      <button class="primario" type="submit">Buscar ID</button>
+    </form>
+    <div class="separador"></div>
+
+    <div class="fila">
+      <label>Desde <input type="date" id="desde"></label>
+      <label>Hasta <input type="date" id="hasta"></label>
+      <label>Región <select id="region"><option value="">Todas</option></select></label>
+      <label>Vendedor <select id="vendedor"><option value="">Todos</option></select></label>
+      <label>Producto <select id="producto"><option value="">Todos</option></select></label>
+    </div>
+    <div class="separador"></div>
+    <div class="fila">
+      <div class="segmentos" id="segmentos" role="group" aria-label="Estatus">
+        <button type="button" data-estatus="" aria-pressed="true">Todas</button>
+        <button type="button" data-estatus="abierta" aria-pressed="false">Abiertas</button>
+        <button type="button" data-estatus="cerrada" aria-pressed="false">Cerradas</button>
+        <button type="button" data-estatus="cancelada" aria-pressed="false">Canceladas</button>
+      </div>
+      <button class="primario" id="btnFiltrar" type="button">Aplicar filtros</button>
+      <button id="btnLimpiar" type="button">Limpiar</button>
+    </div>
+    <div id="mensaje" role="status"></div>
+    <small style="color: var(--suave)">Los KPIs y las barras usan las fechas y la región; la tabla usa todos los filtros.</small>
+  </section>
+
+  <!-- Barras -->
+  <section class="caja">
+    <div class="fila" style="justify-content: space-between">
+      <h2 id="tituloBarras" style="margin:0">Monto por producto</h2>
+      <label style="flex-direction: row; align-items: center; gap: 8px">Agrupar por
+        <select id="agrupar">
+          <option value="producto">Producto</option>
+          <option value="region">Región</option>
+          <option value="vendedor">Vendedor</option>
+          <option value="mes">Mes</option>
+        </select>
+      </label>
+    </div>
+    <div id="barras"></div>
+  </section>
+
+  <!-- Tabla -->
+  <section class="caja">
+    <h2>Ventas</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>ID</th><th>Fecha</th><th>Vendedor</th><th>Región</th>
+          <th>Producto</th><th class="num">Monto</th><th>Estatus</th>
+        </tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+    </div>
+    <div class="pie">
+      <span id="info"></span>
+      <span>
+        <button id="btnAnterior" type="button">← Anterior</button>
+        <button id="btnSiguiente" type="button">Siguiente →</button>
+      </span>
+    </div>
+  </section>
+</main>
+
+<script>
+const LIMITE = 10;
+let pagina = 0;      // página actual de la tabla (empieza en 0)
+let estatus = "";    // "", "abierta", "cerrada" o "cancelada"
+let total = 0;
+
+const $ = (id) => document.getElementById(id);
+const dinero = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const entero = (n) => Number(n).toLocaleString("es-MX");
+
+// Evita que un texto del CSV se interprete como HTML.
+function esc(texto) {
+  const d = document.createElement("div");
+  d.textContent = texto ?? "";
+  return d.innerHTML;
+}
+
+async function pedir(url) {
+  const r = await fetch(url);
+  if (!r.ok) {
+    let detalle = r.status;
+    try { detalle = (await r.json()).detail || detalle; } catch (_) {}
+    throw new Error(typeof detalle === "string" ? detalle : "Revisa los filtros");
+  }
+  return r.json();
+}
+
+// Arma los parámetros a partir de los filtros de la pantalla.
+function params(extra = {}, incluirEstatus = true) {
+  const p = new URLSearchParams();
+  for (const id of ["desde", "hasta", "region", "vendedor", "producto"]) {
+    if ($(id).value) p.set(id, $(id).value);
+  }
+  if (incluirEstatus && estatus) p.set("estatus", estatus);
+  for (const [k, v] of Object.entries(extra)) p.set(k, v);
+  return p;
+}
+
+function mostrarError(e) { $("mensaje").textContent = e ? e.message : ""; }
+
+/* ---------- KPIs ---------- */
+async function cargarKpis() {
+  const p = new URLSearchParams();
+  for (const id of ["desde", "hasta", "region"]) if ($(id).value) p.set(id, $(id).value);
+  const d = await pedir("/kpis/resumen?" + p);
+  const e = d.por_estatus;
+  $("kpis").innerHTML = `
+    <div class="kpi"><small>Total vendido</small><strong>${dinero(d.total_vendido)}</strong><span>solo ventas cerradas</span></div>
+    <div class="kpi"><small>Ventas cerradas</small><strong>${entero(e.cerrada.ventas)}</strong><span>de ${entero(d.numero_ventas)} en total</span></div>
+    <div class="kpi"><small>Ticket promedio</small><strong>${dinero(d.ticket_promedio)}</strong><span>por venta cerrada</span></div>
+    <div class="kpi"><small>Abiertas</small><strong>${entero(e.abierta.ventas)}</strong><span>${dinero(e.abierta.monto)} en proceso</span></div>
+    <div class="kpi"><small>Canceladas</small><strong>${entero(e.cancelada.ventas)}</strong><span>${dinero(e.cancelada.monto)}</span></div>`;
+}
+
+/* ---------- Barras ---------- */
+async function cargarBarras() {
+  const campo = $("agrupar").value;
+  const estado = estatus || "cerrada";
+  const p = params({ estatus: estado }, false);
+  p.delete("producto"); p.delete("vendedor");   // la API de KPIs filtra por fechas y región
+  const datos = await pedir(`/kpis/${campo}?` + p);
+  const nombres = { producto: "producto", region: "región", vendedor: "vendedor", mes: "mes" };
+  $("tituloBarras").textContent = `Monto por ${nombres[campo]} (${estado}s)`;
+  if (!datos.length) { $("barras").innerHTML = '<p class="vacio">Sin datos para estos filtros.</p>'; return; }
+  const maximo = Math.max(...datos.map((d) => d.monto));
+  $("barras").innerHTML = datos.map((d) => `
+    <div class="barra">
+      <span class="nombre" title="${esc(d[campo])}">${esc(d[campo])}</span>
+      <div class="riel"><div class="relleno" style="width:${(d.monto / maximo) * 100}%"></div></div>
+      <span class="valor">${dinero(d.monto)}</span>
+    </div>`).join("");
+}
+
+/* ---------- Tabla ---------- */
+function filaHtml(v) {
+  return `<tr>
+    <td>${esc(v.id_venta)}</td><td>${esc(v.fecha)}</td>
+    <td>${esc(v.vendedor) || "—"}</td><td>${esc(v.region) || "—"}</td>
+    <td>${esc(v.producto)}</td><td class="num">${dinero(v.monto)}</td>
+    <td><span class="etiqueta ${esc(v.estatus)}">${esc(v.estatus)}</span></td></tr>`;
+}
+
+async function cargarTabla() {
+  const d = await pedir("/ventas?" + params({ limit: LIMITE, offset: pagina * LIMITE }));
+  total = d.total;
+  $("filas").innerHTML = d.datos.length
+    ? d.datos.map(filaHtml).join("")
+    : '<tr><td colspan="7" class="vacio">No hay ventas con estos filtros.</td></tr>';
+  const desde = total ? pagina * LIMITE + 1 : 0;
+  const hasta = Math.min((pagina + 1) * LIMITE, total);
+  $("info").textContent = `Mostrando ${desde}–${hasta} de ${entero(total)}`;
+  $("btnAnterior").disabled = pagina === 0;
+  $("btnSiguiente").disabled = (pagina + 1) * LIMITE >= total;
+}
+
+async function cargarTodo() {
+  mostrarError(null);
+  try { await Promise.all([cargarKpis(), cargarBarras(), cargarTabla()]); }
+  catch (e) { mostrarError(e); }
+}
+
+/* ---------- Eventos ---------- */
+$("formId").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const id = $("idVenta").value.trim();
+  if (!id) { pagina = 0; return cargarTodo(); }
+  mostrarError(null);
+  try {
+    const v = await pedir("/ventas/" + encodeURIComponent(id));
+    $("filas").innerHTML = filaHtml(v);
+    $("info").textContent = "Resultado de la búsqueda por ID";
+    $("btnAnterior").disabled = true; $("btnSiguiente").disabled = true;
+  } catch (e) {
+    $("filas").innerHTML = '<tr><td colspan="7" class="vacio">No se encontró esa venta.</td></tr>';
+    $("info").textContent = "";
+    mostrarError(e);
+  }
+});
+
+$("btnFiltrar").addEventListener("click", () => { pagina = 0; cargarTodo(); });
+
+$("btnLimpiar").addEventListener("click", () => {
+  for (const id of ["idVenta", "desde", "hasta", "region", "vendedor", "producto"]) $(id).value = "";
+  fijarEstatus("");
+  pagina = 0; cargarTodo();
+});
+
+$("btnAnterior").addEventListener("click", () => { pagina--; cargarTabla().catch(mostrarError); });
+$("btnSiguiente").addEventListener("click", () => { pagina++; cargarTabla().catch(mostrarError); });
+$("agrupar").addEventListener("change", () => cargarBarras().catch(mostrarError));
+
+function fijarEstatus(valor) {
+  estatus = valor;
+  document.querySelectorAll("#segmentos button").forEach((b) =>
+    b.setAttribute("aria-pressed", b.dataset.estatus === valor ? "true" : "false"));
+}
+$("segmentos").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  fijarEstatus(b.dataset.estatus);
+  pagina = 0; cargarTodo();
+});
+
+/* ---------- Inicio ---------- */
+async function iniciar() {
+  try {
+    const op = await pedir("/opciones");
+    for (const campo of ["region", "vendedor", "producto"]) {
+      for (const valor of op[campo]) $(campo).add(new Option(valor, valor));
+    }
+  } catch (e) { mostrarError(e); }
+  cargarTodo();
+}
+iniciar();
+</script>
+</body>
+</html>
